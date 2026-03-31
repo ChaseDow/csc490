@@ -127,7 +127,6 @@ export default class extends Controller {
     const proc = this.pm.processes.find(p => p.pid === pid)
     if (!proc) return this.appendLine(`No process with PID ${pid}`, "error")
     this.pm.killProcess(pid)
-    if (this.mem) this.mem.free(pid)
     this.appendLine(`Killed process PID ${pid}`, "output")
   }
 

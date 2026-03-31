@@ -114,9 +114,6 @@ export default class extends Controller {
     this.pm.render()
     this.renderGantt()
     this.renderStats()
-
-    // Notify memory controller
-    this.dispatch("stepped", { detail: { pid: chosen.pid } })
   }
 
   toggleRun() {

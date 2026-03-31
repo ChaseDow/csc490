@@ -509,6 +509,7 @@ html, body {
 
 .mem-block.free {
   background: var(--bg-secondary);
+  animation: mem-free 0.3s ease;
 }
 
 .mem-block.kernel {
@@ -517,11 +518,27 @@ html, body {
 
 .mem-block.process {
   /* color set dynamically */
+  animation: mem-alloc 0.3s ease;
 }
 
 .mem-block.fragmented {
-  background: var(--orange);
-  opacity: 0.6;
+  background: var(--red);
+  animation: mem-frag-pulse 1.5s ease-in-out infinite;
+}
+
+@keyframes mem-alloc {
+  from { opacity: 0; transform: scale(0.6); }
+  to   { opacity: 1; transform: scale(1); }
+}
+
+@keyframes mem-free {
+  from { opacity: 0.6; }
+  to   { opacity: 1; }
+}
+
+@keyframes mem-frag-pulse {
+  0%, 100% { opacity: 0.45; }
+  50%      { opacity: 0.8; }
 }
 
 .memory-legend {

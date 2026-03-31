@@ -13,8 +13,6 @@ const PROCESS_NAMES = [
   "gcc", "make", "curl", "grep", "awk"
 ]
 
-const STATES = ["RUN", "WAIT", "BLK"]
-
 export default class extends Controller {
   static targets = ["processTableBody", "processCount", "clock"]
 
@@ -30,6 +28,13 @@ export default class extends Controller {
     // Seed initial processes
     this.seedProcesses()
     this.render()
+
+    // Allocate memory for seeded processes after memory controller is ready
+    requestAnimationFrame(() => this._allocateSeeded())
+  }
+
+  get mem() {
+    return this.element._memoryController
   }
 
   seedProcesses() {
@@ -54,6 +59,16 @@ export default class extends Controller {
     })
   }
 
+  _allocateSeeded() {
+    if (!this.mem) return
+    // Skip PID 1 (kernel) — kernel blocks are already reserved in memory controller
+    this.processes.forEach(p => {
+      if (p.pid === 1) return
+      const size = Math.floor(Math.random() * 6) + 3 // 3-8 blocks
+      this.mem.allocate(p.pid, size, p.color)
+    })
+  }
+
   spawnProcess() {
     const name = PROCESS_NAMES[Math.floor(Math.random() * PROCESS_NAMES.length)]
     const proc = {
@@ -68,6 +83,12 @@ export default class extends Controller {
     }
     this.processes.push(proc)
 
+    // Allocate 3-8 memory blocks
+    if (this.mem) {
+      const size = Math.floor(Math.random() * 6) + 3
+      this.mem.allocate(proc.pid, size, proc.color)
+    }
+
     // After a brief moment, set state to WAIT
     setTimeout(() => {
       proc.state = "WAIT"
@@ -79,8 +100,15 @@ export default class extends Controller {
   }
 
   killProcess(pid) {
+    if (pid === 1) return // protect kernel
     this.processes = this.processes.filter(p => p.pid !== pid)
     if (this.selectedPid === pid) this.selectedPid = null
+
+    // Free memory blocks
+    if (this.mem) {
+      this.mem.free(pid)
+    }
+
     this.render()
     this.dispatch("killed", { detail: { pid } })
   }
