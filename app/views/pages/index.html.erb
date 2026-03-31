@@ -1,0 +1,188 @@
+<div class="app" data-controller="process-manager scheduler memory terminal navigation">
+  <!-- Top Navigation Bar -->
+  <nav class="top-nav">
+    <div class="nav-brand">OS Simulator</div>
+    <div class="nav-tabs">
+      <button class="nav-tab active" data-tab="scheduler">Scheduler</button>
+      <button class="nav-tab" data-tab="memory">Memory</button>
+      <button class="nav-tab" data-tab="filesystem">File System</button>
+      <button class="nav-tab" data-tab="ipc">IPC</button>
+      <button class="nav-tab" data-tab="deadlock">Deadlock</button>
+    </div>
+    <div class="nav-status">
+      <span class="status-dot"></span>
+      <span data-process-manager-target="clock">T=0</span>
+    </div>
+  </nav>
+
+  <!-- Main Workspace -->
+  <div class="workspace">
+    <!-- Left Sidebar: Process List -->
+    <aside class="panel panel-left" data-process-manager-target="processList">
+      <div class="panel-header">
+        <h2>Processes</h2>
+        <span class="badge" data-process-manager-target="processCount">5</span>
+      </div>
+      <div class="panel-body">
+        <table class="process-table">
+          <thead>
+            <tr>
+              <th>PID</th>
+              <th>Name</th>
+              <th>State</th>
+              <th>CPU%</th>
+            </tr>
+          </thead>
+          <tbody data-process-manager-target="processTableBody">
+            <!-- Filled by Stimulus -->
+          </tbody>
+        </table>
+      </div>
+      <div class="panel-footer">
+        <button class="btn btn-primary" data-action="process-manager#spawnProcess">
+          + Spawn Process
+        </button>
+      </div>
+    </aside>
+
+    <!-- Center: Main Visualization -->
+    <main class="panel panel-center">
+      <!-- Scheduler Tab -->
+      <div class="tab-content active" data-tab-content="scheduler">
+        <div class="panel-header">
+          <h2>CPU Scheduler</h2>
+        </div>
+        <div class="algorithm-tabs" data-scheduler-target="algorithmTabs">
+          <button class="algo-tab active" data-action="scheduler#selectAlgorithm" data-algorithm="rr">Round Robin</button>
+          <button class="algo-tab" data-action="scheduler#selectAlgorithm" data-algorithm="fcfs">FCFS</button>
+          <button class="algo-tab" data-action="scheduler#selectAlgorithm" data-algorithm="sjf">SJF</button>
+          <button class="algo-tab" data-action="scheduler#selectAlgorithm" data-algorithm="priority">Priority</button>
+        </div>
+        <div class="gantt-container">
+          <div class="gantt-label">Gantt Chart</div>
+          <div class="gantt-chart" data-scheduler-target="ganttChart">
+            <!-- Filled by Stimulus -->
+          </div>
+          <div class="gantt-timeline" data-scheduler-target="ganttTimeline">
+            <!-- Time markers -->
+          </div>
+        </div>
+        <div class="scheduler-controls">
+          <button class="btn btn-accent" data-action="scheduler#step">Step</button>
+          <button class="btn btn-accent" data-action="scheduler#toggleRun" data-scheduler-target="runButton">Run</button>
+          <button class="btn btn-secondary" data-action="scheduler#reset">Reset</button>
+          <label class="speed-control">
+            Speed
+            <input type="range" min="1" max="10" value="5" data-action="scheduler#setSpeed" data-scheduler-target="speedSlider">
+          </label>
+        </div>
+        <div class="stats-grid" data-scheduler-target="stats">
+          <div class="stat-card">
+            <div class="stat-label">Throughput</div>
+            <div class="stat-value" data-scheduler-target="throughput">0.00</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">Avg Wait Time</div>
+            <div class="stat-value" data-scheduler-target="avgWait">0.0</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">CPU Utilization</div>
+            <div class="stat-value" data-scheduler-target="cpuUtil">0%</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">Context Switches</div>
+            <div class="stat-value" data-scheduler-target="ctxSwitches">0</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Memory Tab -->
+      <div class="tab-content" data-tab-content="memory">
+        <div class="panel-header">
+          <h2>Memory Management</h2>
+        </div>
+        <p class="placeholder-text">Memory management visualization — switch to Memory tab above.</p>
+      </div>
+
+      <!-- File System Tab -->
+      <div class="tab-content" data-tab-content="filesystem">
+        <div class="panel-header">
+          <h2>File System</h2>
+        </div>
+        <p class="placeholder-text">File system tree visualization — coming soon.</p>
+      </div>
+
+      <!-- IPC Tab -->
+      <div class="tab-content" data-tab-content="ipc">
+        <div class="panel-header">
+          <h2>Inter-Process Communication</h2>
+        </div>
+        <p class="placeholder-text">IPC pipes and message queues — coming soon.</p>
+      </div>
+
+      <!-- Deadlock Tab -->
+      <div class="tab-content" data-tab-content="deadlock">
+        <div class="panel-header">
+          <h2>Deadlock Detection</h2>
+        </div>
+        <p class="placeholder-text">Resource allocation graph — coming soon.</p>
+      </div>
+    </main>
+
+    <!-- Right Sidebar: Memory Map -->
+    <aside class="panel panel-right">
+      <div class="panel-header">
+        <h2>Memory Map</h2>
+        <span class="badge" data-memory-target="usagePercent">34%</span>
+      </div>
+      <div class="panel-body">
+        <div class="memory-grid" data-memory-target="grid">
+          <!-- 64 blocks filled by Stimulus -->
+        </div>
+        <div class="memory-legend">
+          <span class="legend-item"><span class="legend-color" style="background:#e74c3c"></span>Kernel</span>
+          <span class="legend-item"><span class="legend-color" style="background:#00d4aa"></span>Process</span>
+          <span class="legend-item"><span class="legend-color" style="background:#f39c12"></span>Fragmented</span>
+          <span class="legend-item"><span class="legend-color" style="background:#1a1e2e"></span>Free</span>
+        </div>
+      </div>
+      <div class="memory-stats" data-memory-target="stats">
+        <div class="mem-stat">
+          <span>Total</span><span>64 blocks</span>
+        </div>
+        <div class="mem-stat">
+          <span>Used</span><span data-memory-target="usedBlocks">0</span>
+        </div>
+        <div class="mem-stat">
+          <span>Free</span><span data-memory-target="freeBlocks">64</span>
+        </div>
+        <div class="mem-stat">
+          <span>Fragmented</span><span data-memory-target="fragBlocks">0</span>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <!-- Terminal Panel -->
+  <div class="terminal-panel" data-terminal-target="panel">
+    <div class="terminal-header">
+      <span class="terminal-title">Terminal</span>
+      <button class="terminal-toggle" data-action="terminal#toggle" data-terminal-target="toggleBtn">_</button>
+    </div>
+    <div class="terminal-body" data-terminal-target="body">
+      <div class="terminal-output" data-terminal-target="output">
+        <div class="terminal-line system">OS Simulator v1.0 — type <span class="highlight">help</span> for available commands</div>
+      </div>
+      <div class="terminal-input-line">
+        <span class="terminal-prompt">guest@os-sim $</span>
+        <input type="text"
+               class="terminal-input"
+               data-terminal-target="input"
+               data-action="keydown->terminal#handleKey"
+               autofocus
+               autocomplete="off"
+               spellcheck="false">
+      </div>
+    </div>
+  </div>
+</div>
