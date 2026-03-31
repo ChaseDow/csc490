@@ -97,7 +97,7 @@ export default class extends Controller {
   }
 
   getSchedulable() {
-    return this.processes.filter(p => p.pid !== 1 && (p.state === "RUN" || p.state === "WAIT" || p.state === "NEW"))
+    return this.processes.filter(p => p.pid !== 1 && p.state !== "DONE")
   }
 
   incrementTime() {

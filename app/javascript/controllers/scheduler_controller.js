@@ -4,7 +4,7 @@ export default class extends Controller {
   static targets = [
     "algorithmTabs", "ganttChart", "ganttTimeline",
     "throughput", "avgWait", "cpuUtil", "ctxSwitches",
-    "runButton", "speedSlider"
+    "runButton", "speedSlider", "quantumControl", "quantumValue"
   ]
 
   connect() {
@@ -14,6 +14,7 @@ export default class extends Controller {
     this.interval = null
     this.quantum = 2
     this.rrIndex = 0
+    this.rrTicks = 0        // how many ticks the current RR process has run
     this.contextSwitches = 0
     this.completed = 0
     this.totalWait = 0
@@ -28,7 +29,18 @@ export default class extends Controller {
     this.algorithmTabsTarget.querySelectorAll(".algo-tab").forEach(t => t.classList.remove("active"))
     event.currentTarget.classList.add("active")
     this.algorithm = event.currentTarget.dataset.algorithm
+    // Show quantum control only for Round Robin
+    if (this.hasQuantumControlTarget) {
+      this.quantumControlTarget.style.display = this.algorithm === "rr" ? "flex" : "none"
+    }
     this.reset()
+  }
+
+  setQuantum(event) {
+    this.quantum = parseInt(event.currentTarget.value) || 2
+    if (this.hasQuantumValueTarget) {
+      this.quantumValueTarget.textContent = this.quantum
+    }
   }
 
   step() {
@@ -41,6 +53,10 @@ export default class extends Controller {
       this.history.push({ pid: null, name: "idle", color: null })
       this.renderGantt()
       this.renderStats()
+      // All processes finished — stop auto-run
+      if (this.running) {
+        this.stopRun()
+      }
       return
     }
 
@@ -60,7 +76,10 @@ export default class extends Controller {
       default:
         this.rrIndex = this.rrIndex % procs.length
         chosen = procs[this.rrIndex]
-        if (this.history.length % this.quantum === 0) {
+        this.rrTicks++
+        // Preempt after quantum ticks on the same process
+        if (this.rrTicks >= this.quantum) {
+          this.rrTicks = 0
           this.rrIndex = (this.rrIndex + 1) % procs.length
         }
         break
@@ -135,6 +154,7 @@ export default class extends Controller {
     this.totalWait = 0
     this.lastPid = null
     this.rrIndex = 0
+    this.rrTicks = 0
     this.renderGantt()
     this.renderStats()
   }

@@ -57,6 +57,10 @@
           <button class="algo-tab" data-action="scheduler#selectAlgorithm" data-algorithm="fcfs">FCFS</button>
           <button class="algo-tab" data-action="scheduler#selectAlgorithm" data-algorithm="sjf">SJF</button>
           <button class="algo-tab" data-action="scheduler#selectAlgorithm" data-algorithm="priority">Priority</button>
+          <label class="quantum-control" data-scheduler-target="quantumControl">
+            Q=<span data-scheduler-target="quantumValue">2</span>
+            <input type="range" min="1" max="8" value="2" data-action="scheduler#setQuantum">
+          </label>
         </div>
         <div class="gantt-container">
           <div class="gantt-label">Gantt Chart</div>
