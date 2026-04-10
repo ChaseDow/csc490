@@ -1,0 +1,200 @@
+<div class="os-simulator"
+     data-controller="terminal memory filesystem scheduler"
+     data-terminal-memory-outlet=".os-simulator"
+     data-terminal-filesystem-outlet=".os-simulator"
+     data-terminal-scheduler-outlet=".os-simulator">
+
+  <!-- Top Bar -->
+  <header class="top-bar">
+    <div class="top-bar__title">
+      <span class="top-bar__icon">&#9881;</span>
+      OS Simulator
+    </div>
+    <nav class="top-bar__tabs">
+      <button class="tab-btn active" data-action="click->terminal#switchTab" data-tab="scheduler">Scheduler</button>
+      <button class="tab-btn" data-action="click->terminal#switchTab" data-tab="memory">Memory</button>
+      <button class="tab-btn" data-action="click->terminal#switchTab" data-tab="filesystem">File System</button>
+    </nav>
+    <div class="top-bar__status">
+      <span class="status-dot"></span>
+      <span data-terminal-target="clock">00:00:00</span>
+    </div>
+  </header>
+
+  <!-- Main Content Area -->
+  <div class="main-content">
+
+    <!-- ==================== SCHEDULER TAB ==================== -->
+    <div class="tab-panel active" data-tab-panel="scheduler">
+      <div class="panel-layout panel-layout--scheduler">
+        <!-- Left: Process Queue -->
+        <aside class="panel panel--sidebar">
+          <div class="panel__header">Process Queue</div>
+          <div class="panel__body">
+            <div class="process-controls">
+              <label class="control-label">Algorithm</label>
+              <div class="btn-group" data-scheduler-target="algoButtons">
+                <button class="strat-btn active" data-action="click->scheduler#setAlgorithm" data-algo="fcfs">FCFS</button>
+                <button class="strat-btn" data-action="click->scheduler#setAlgorithm" data-algo="sjf">SJF</button>
+                <button class="strat-btn" data-action="click->scheduler#setAlgorithm" data-algo="rr">RR</button>
+                <button class="strat-btn" data-action="click->scheduler#setAlgorithm" data-algo="priority">Priority</button>
+              </div>
+              <label class="control-label">Time Quantum (RR)</label>
+              <input type="number" class="ctrl-input" value="2" min="1" max="10" data-scheduler-target="quantum">
+              <button class="btn btn--accent" data-action="click->scheduler#spawnProcess">+ Spawn Process</button>
+            </div>
+            <div class="process-list" data-scheduler-target="processList"></div>
+          </div>
+        </aside>
+
+        <!-- Center: Gantt Chart -->
+        <section class="panel panel--main">
+          <div class="panel__header">Gantt Chart</div>
+          <div class="panel__body">
+            <div class="gantt-wrapper" data-scheduler-target="gantt"></div>
+            <div class="scheduler-stats" data-scheduler-target="stats"></div>
+          </div>
+        </section>
+
+        <!-- Right: Ready / Waiting Queues -->
+        <aside class="panel panel--sidebar">
+          <div class="panel__header">CPU State</div>
+          <div class="panel__body">
+            <div class="queue-section">
+              <h4 class="queue-title">Running</h4>
+              <div data-scheduler-target="running" class="queue-box"></div>
+            </div>
+            <div class="queue-section">
+              <h4 class="queue-title">Ready Queue</h4>
+              <div data-scheduler-target="readyQueue" class="queue-box"></div>
+            </div>
+            <div class="queue-section">
+              <h4 class="queue-title">Completed</h4>
+              <div data-scheduler-target="completed" class="queue-box"></div>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </div>
+
+    <!-- ==================== MEMORY TAB ==================== -->
+    <div class="tab-panel" data-tab-panel="memory">
+      <div class="panel-layout panel-layout--memory">
+        <!-- Center: Strategy + Timeline + Allocations Table -->
+        <section class="panel panel--main panel--memory-center">
+          <div class="panel__header">Memory Management</div>
+          <div class="panel__body">
+            <!-- Strategy Selector -->
+            <div class="strategy-row">
+              <span class="control-label">Allocation Strategy:</span>
+              <div class="btn-group" data-memory-target="strategyButtons">
+                <button class="strat-btn active" data-action="click->memory#setStrategy" data-strategy="first-fit">First-Fit</button>
+                <button class="strat-btn" data-action="click->memory#setStrategy" data-strategy="best-fit">Best-Fit</button>
+                <button class="strat-btn" data-action="click->memory#setStrategy" data-strategy="worst-fit">Worst-Fit</button>
+              </div>
+            </div>
+
+            <!-- Allocation Timeline -->
+            <div class="timeline-section">
+              <h4 class="section-title">Allocation Timeline</h4>
+              <div class="timeline-log" data-memory-target="timeline"></div>
+            </div>
+
+            <!-- Current Allocations Table -->
+            <div class="allocations-section">
+              <h4 class="section-title">Current Allocations</h4>
+              <table class="alloc-table">
+                <thead>
+                  <tr>
+                    <th>PID</th>
+                    <th>Process</th>
+                    <th>Start Addr</th>
+                    <th>Blocks</th>
+                    <th>Usage</th>
+                  </tr>
+                </thead>
+                <tbody data-memory-target="allocTable"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- Right: Memory Map -->
+        <aside class="panel panel--sidebar panel--memory-map">
+          <div class="panel__header">Memory Map</div>
+          <div class="panel__body">
+            <div class="memory-stats" data-memory-target="stats"></div>
+            <div class="memory-grid-wrapper">
+              <div class="memory-addresses" data-memory-target="addresses"></div>
+              <div class="memory-grid" data-memory-target="grid"></div>
+            </div>
+            <div class="memory-legend" data-memory-target="legend"></div>
+          </div>
+          <div class="memory-tooltip" data-memory-target="tooltip" style="display:none;"></div>
+        </aside>
+      </div>
+    </div>
+
+    <!-- ==================== FILE SYSTEM TAB ==================== -->
+    <div class="tab-panel" data-tab-panel="filesystem">
+      <div class="panel-layout panel-layout--filesystem">
+        <!-- Toolbar -->
+        <div class="fs-toolbar">
+          <button class="toolbar-btn" data-action="click->filesystem#goBack" title="Back">&#9664;</button>
+          <button class="toolbar-btn" data-action="click->filesystem#goForward" title="Forward">&#9654;</button>
+          <button class="toolbar-btn" data-action="click->filesystem#goUp" title="Up">&#9650;</button>
+          <div class="path-bar" data-filesystem-target="pathBar">/</div>
+          <button class="btn btn--accent btn--sm" data-action="click->filesystem#newFile">+ New File</button>
+          <button class="btn btn--accent btn--sm" data-action="click->filesystem#newDir">+ New Dir</button>
+        </div>
+
+        <div class="fs-workspace">
+          <!-- Left: Directory Tree -->
+          <aside class="panel panel--tree">
+            <div class="panel__header">Directory Tree</div>
+            <div class="panel__body">
+              <div class="dir-tree" data-filesystem-target="tree"></div>
+            </div>
+          </aside>
+
+          <!-- Center: Contents / File Preview -->
+          <section class="panel panel--main">
+            <div class="panel__header" data-filesystem-target="contentHeader">Contents of /</div>
+            <div class="panel__body">
+              <div class="dir-contents" data-filesystem-target="contents"></div>
+              <div class="file-preview" data-filesystem-target="preview" style="display:none;">
+                <pre class="file-preview__code" data-filesystem-target="previewCode"></pre>
+              </div>
+            </div>
+          </section>
+
+          <!-- Right: Inode Info -->
+          <aside class="panel panel--sidebar panel--inode">
+            <div class="panel__header">Inode Info</div>
+            <div class="panel__body">
+              <div class="inode-info" data-filesystem-target="inodeInfo">
+                <p class="inode-placeholder">Select a file or directory to view inode information.</p>
+              </div>
+            </div>
+          </aside>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Terminal -->
+  <div class="terminal-panel">
+    <div class="terminal__header">
+      <span>Terminal</span>
+      <button class="terminal__clear-btn" data-action="click->terminal#clear">Clear</button>
+    </div>
+    <div class="terminal__body" data-terminal-target="output">
+      <div class="terminal__line terminal__line--system">OS Simulator v1.0 — Type 'help' for available commands.</div>
+    </div>
+    <div class="terminal__input-row">
+      <span class="terminal__prompt">$&gt;</span>
+      <input type="text" class="terminal__input" data-terminal-target="input"
+             data-action="keydown->terminal#handleKey" autofocus autocomplete="off" spellcheck="false">
+    </div>
+  </div>
+</div>
