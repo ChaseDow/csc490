@@ -1,229 +1,289 @@
 import { Controller } from "@hotwired/stimulus"
 
+const PROCESS_COLORS = [
+  "#00d4aa", "#58a6ff", "#bc8cff", "#f0c040",
+  "#39c5cf", "#f85149", "#ff7b72", "#7ee787",
+  "#d2a8ff", "#ffa657"
+]
+
 export default class extends Controller {
-  static targets = ["input", "output", "clock"]
-  static outlets = ["memory", "filesystem", "scheduler"]
+  static targets = ["panel", "body", "output", "input", "toggleBtn"]
 
   connect() {
-    this.history = []
+    this.commandHistory = []
     this.historyIndex = -1
-    this.startClock()
+    this.collapsed = false
   }
 
-  startClock() {
-    const start = Date.now()
-    this.clockInterval = setInterval(() => {
-      const elapsed = Math.floor((Date.now() - start) / 1000)
-      const h = String(Math.floor(elapsed / 3600)).padStart(2, "0")
-      const m = String(Math.floor((elapsed % 3600) / 60)).padStart(2, "0")
-      const s = String(elapsed % 60).padStart(2, "0")
-      if (this.hasClockTarget) this.clockTarget.textContent = `${h}:${m}:${s}`
-    }, 1000)
+  get pm() {
+    return this.element._processManager
   }
 
-  disconnect() {
-    clearInterval(this.clockInterval)
+  get mem() {
+    return this.element._memoryController
   }
 
-  handleKey(e) {
-    if (e.key === "Enter") {
+  get fs() {
+    return this.element._filesystemController
+  }
+
+  toggle() {
+    this.collapsed = !this.collapsed
+    this.panelTarget.classList.toggle("collapsed", this.collapsed)
+    this.toggleBtnTarget.textContent = this.collapsed ? "^" : "_"
+  }
+
+  handleKey(event) {
+    if (event.key === "Enter") {
       const cmd = this.inputTarget.value.trim()
-      this.inputTarget.value = ""
       if (cmd) {
-        this.history.push(cmd)
-        this.historyIndex = this.history.length
-        this.printLine(cmd, "cmd")
-        this.execute(cmd)
+        this.commandHistory.push(cmd)
+        this.historyIndex = this.commandHistory.length
+        this.executeCommand(cmd)
+        this.inputTarget.value = ""
       }
-    } else if (e.key === "ArrowUp") {
-      e.preventDefault()
+    } else if (event.key === "ArrowUp") {
+      event.preventDefault()
       if (this.historyIndex > 0) {
         this.historyIndex--
-        this.inputTarget.value = this.history[this.historyIndex]
+        this.inputTarget.value = this.commandHistory[this.historyIndex]
       }
-    } else if (e.key === "ArrowDown") {
-      e.preventDefault()
-      if (this.historyIndex < this.history.length - 1) {
+    } else if (event.key === "ArrowDown") {
+      event.preventDefault()
+      if (this.historyIndex < this.commandHistory.length - 1) {
         this.historyIndex++
-        this.inputTarget.value = this.history[this.historyIndex]
+        this.inputTarget.value = this.commandHistory[this.historyIndex]
       } else {
-        this.historyIndex = this.history.length
+        this.historyIndex = this.commandHistory.length
         this.inputTarget.value = ""
       }
     }
   }
 
-  execute(input) {
+  executeCommand(input) {
+    this.appendLine(`$ ${input}`, "cmd")
+
     const parts = input.split(/\s+/)
-    const cmd = parts[0]
+    const cmd = parts[0].toLowerCase()
     const args = parts.slice(1)
 
     switch (cmd) {
       case "help":
-        this.printLine(
-          "Available commands:\n" +
-          "  help              — show this message\n" +
-          "  clear             — clear terminal\n" +
-          "  ls [path]         — list directory contents\n" +
-          "  cd [path]         — change directory\n" +
-          "  cat <file>        — show file contents\n" +
-          "  mkdir <name>      — create directory\n" +
-          "  touch <name>      — create empty file\n" +
-          "  rm <name>         — remove file or empty dir\n" +
-          "  pwd               — print working directory\n" +
-          "  spawn             — spawn a new process\n" +
-          "  kill <pid>        — kill a process\n" +
-          "  ps                — list processes\n" +
-          "  alloc <n>         — allocate n memory blocks\n" +
-          "  free <pid>        — free memory for PID",
-          "output"
-        )
+        this.cmdHelp()
         break
-
+      case "spawn":
+        this.cmdSpawn(args)
+        break
+      case "kill":
+        this.cmdKill(args)
+        break
+      case "ps":
+        this.cmdPs()
+        break
+      case "alloc":
+        this.cmdAlloc(args)
+        break
+      case "free":
+        this.cmdFree(args)
+        break
+      case "memmap":
+        this.cmdMemmap()
+        break
       case "clear":
-        this.clear()
+        this.outputTarget.innerHTML = ""
         break
-
+      case "uptime":
+        this.cmdUptime()
+        break
+      case "ls":
+        this.cmdLs(args)
+        break
+      case "cd":
+        this.cmdCd(args)
+        break
+      case "cat":
+        this.cmdCat(args)
+        break
+      case "mkdir":
+        this.cmdMkdir(args)
+        break
+      case "touch":
+        this.cmdTouch(args)
+        break
+      case "rm":
+        this.cmdRm(args)
+        break
       case "pwd":
-        if (this.hasFilesystemOutlet) {
-          this.printLine(this.filesystemOutlet.currentPath, "output")
-        }
+        this.cmdPwd()
         break
-
-      case "ls": {
-        if (!this.hasFilesystemOutlet) break
-        const result = this.filesystemOutlet.ls(args[0])
-        if (result.success) this.printLine(result.output, "output")
-        else this.printLine(result.error, "error")
-        break
-      }
-
-      case "cd": {
-        if (!this.hasFilesystemOutlet) break
-        const result = this.filesystemOutlet.cd(args[0] || "/")
-        if (!result.success) this.printLine(result.error, "error")
-        break
-      }
-
-      case "cat": {
-        if (!this.hasFilesystemOutlet) break
-        if (!args[0]) { this.printLine("cat: missing operand", "error"); break }
-        const result = this.filesystemOutlet.cat(args[0])
-        if (result.success) this.printLine(result.output, "output")
-        else this.printLine(result.error, "error")
-        break
-      }
-
-      case "mkdir": {
-        if (!this.hasFilesystemOutlet) break
-        if (!args[0]) { this.printLine("mkdir: missing operand", "error"); break }
-        const result = this.filesystemOutlet.mkdir(args[0])
-        if (result.success) this.printLine(result.output, "output")
-        else this.printLine(result.error, "error")
-        break
-      }
-
-      case "touch": {
-        if (!this.hasFilesystemOutlet) break
-        if (!args[0]) { this.printLine("touch: missing operand", "error"); break }
-        const result = this.filesystemOutlet.touch(args[0])
-        if (result.success) this.printLine(result.output, "output")
-        else this.printLine(result.error, "error")
-        break
-      }
-
-      case "rm": {
-        if (!this.hasFilesystemOutlet) break
-        if (!args[0]) { this.printLine("rm: missing operand", "error"); break }
-        const result = this.filesystemOutlet.rm(args[0])
-        if (result.success) this.printLine(result.output, "output")
-        else this.printLine(result.error, "error")
-        break
-      }
-
-      case "spawn": {
-        if (!this.hasSchedulerOutlet) break
-        const proc = this.schedulerOutlet.spawnProcess()
-        this.printLine(`Spawned ${proc.name} (PID ${proc.pid}, burst=${proc.burst}, priority=${proc.priority})`, "output")
-        break
-      }
-
-      case "kill": {
-        if (!this.hasSchedulerOutlet) break
-        if (!args[0]) { this.printLine("kill: missing PID", "error"); break }
-        const result = this.schedulerOutlet.killProcess(parseInt(args[0]))
-        if (result.success) this.printLine(result.output, "output")
-        else this.printLine(result.error, "error")
-        break
-      }
-
-      case "ps": {
-        if (!this.hasSchedulerOutlet) break
-        const output = this.schedulerOutlet.listProcesses()
-        this.printLine(output, "output")
-        break
-      }
-
-      case "alloc": {
-        if (!this.hasMemoryOutlet || !this.hasSchedulerOutlet) break
-        const n = parseInt(args[0])
-        if (!n || n <= 0) { this.printLine("alloc: specify a positive number of blocks", "error"); break }
-        const procs = this.schedulerOutlet.processes
-        if (procs.length === 0) { this.printLine("alloc: no processes spawned — run 'spawn' first", "error"); break }
-        const latest = procs[procs.length - 1]
-        const result = this.memoryOutlet.allocate(latest.pid, latest.name, n)
-        if (result.success) {
-          this.printLine(`Allocated ${n} blocks for ${latest.name} (PID ${latest.pid}) at 0x${result.start.toString(16).toUpperCase().padStart(2, "0")}`, "output")
-          this.switchTab(null, "memory")
-        } else {
-          this.printLine(`alloc: ${result.error}`, "error")
-        }
-        break
-      }
-
-      case "free": {
-        if (!this.hasMemoryOutlet) break
-        const pid = parseInt(args[0])
-        if (!pid) { this.printLine("free: specify a PID", "error"); break }
-        const result = this.memoryOutlet.free(pid)
-        if (result.success) {
-          this.printLine(`Freed ${result.freed} blocks for PID ${pid}`, "output")
-          this.switchTab(null, "memory")
-        } else {
-          this.printLine(`free: ${result.error}`, "error")
-        }
-        break
-      }
-
       default:
-        this.printLine(`${cmd}: command not found. Type 'help' for available commands.`, "error")
+        this.appendLine(`command not found: ${cmd}. Type 'help' for available commands.`, "error")
     }
   }
 
-  printLine(text, type = "output") {
-    const line = document.createElement("div")
-    line.className = `terminal__line terminal__line--${type}`
-    line.textContent = text
-    this.outputTarget.appendChild(line)
+  cmdHelp() {
+    const lines = [
+      "Available commands:",
+      "  help              Show this help message",
+      "  spawn [name]      Spawn a new process",
+      "  kill <pid>        Kill a process by PID",
+      "  ps                List all processes",
+      "  alloc <pid> <n>   Allocate n memory blocks for PID",
+      "  free <pid>        Free memory for PID",
+      "  memmap            Show memory map summary",
+      "  uptime            Show system uptime",
+      "  clear             Clear terminal output",
+      "  ls [path]         List directory contents",
+      "  cd [path]         Change directory",
+      "  cat <file>        Show file contents",
+      "  mkdir <name>      Create directory",
+      "  touch <name>      Create empty file",
+      "  rm <name>         Remove file or empty directory",
+      "  pwd               Print working directory",
+    ]
+    lines.forEach(l => this.appendLine(l, "output"))
+  }
+
+  cmdSpawn(args) {
+    if (!this.pm) return this.appendLine("Process manager not available", "error")
+    this.pm.spawnProcess()
+    const proc = this.pm.processes[this.pm.processes.length - 1]
+    this.appendLine(`Spawned process: PID ${proc.pid} (${proc.name})`, "output")
+  }
+
+  cmdKill(args) {
+    if (!this.pm) return this.appendLine("Process manager not available", "error")
+    const pid = parseInt(args[0])
+    if (isNaN(pid)) return this.appendLine("Usage: kill <pid>", "error")
+    if (pid === 1) return this.appendLine("Cannot kill kernel process (PID 1)", "error")
+    const proc = this.pm.processes.find(p => p.pid === pid)
+    if (!proc) return this.appendLine(`No process with PID ${pid}`, "error")
+    this.pm.killProcess(pid)
+    this.appendLine(`Killed process PID ${pid}`, "output")
+  }
+
+  cmdPs() {
+    if (!this.pm) return this.appendLine("Process manager not available", "error")
+    this.appendLine("PID  NAME        STATE  CPU%", "output")
+    this.appendLine("---  ----------  -----  ----", "output")
+    this.pm.processes.forEach(p => {
+      const name = p.name.padEnd(10)
+      const state = p.state.padEnd(5)
+      this.appendLine(`${String(p.pid).padStart(3)}  ${name}  ${state}  ${p.cpu.toFixed(1)}`, "output")
+    })
+  }
+
+  cmdAlloc(args) {
+    if (!this.mem) return this.appendLine("Memory controller not available", "error")
+
+    let pid, size
+    if (args.length >= 2) {
+      pid = parseInt(args[0])
+      size = parseInt(args[1])
+    } else if (args.length === 1) {
+      size = parseInt(args[0])
+      if (!this.pm || this.pm.processes.length === 0) {
+        return this.appendLine("No processes — run 'spawn' first", "error")
+      }
+      const latest = this.pm.processes[this.pm.processes.length - 1]
+      pid = latest.pid
+    } else {
+      return this.appendLine("Usage: alloc <pid> <blocks> or alloc <blocks>", "error")
+    }
+
+    if (isNaN(pid) || isNaN(size)) return this.appendLine("Usage: alloc <pid> <blocks>", "error")
+    if (size <= 0 || size > 64) return this.appendLine("Block count must be 1-60", "error")
+
+    const proc = this.pm ? this.pm.processes.find(p => p.pid === pid) : null
+    const color = PROCESS_COLORS[(pid - 1) % PROCESS_COLORS.length]
+    const name = proc ? proc.name : `P${pid}`
+    const start = this.mem.allocate(pid, size, color, name)
+    if (start >= 0) {
+      const addr = "0x" + start.toString(16).toUpperCase().padStart(2, "0")
+      this.appendLine(`Allocated ${size} blocks for PID ${pid} (${name}) at ${addr}`, "output")
+    } else {
+      this.appendLine(`Failed to allocate ${size} blocks for PID ${pid}`, "error")
+    }
+  }
+
+  cmdFree(args) {
+    if (!this.mem) return this.appendLine("Memory controller not available", "error")
+    const pid = parseInt(args[0])
+    if (isNaN(pid)) return this.appendLine("Usage: free <pid>", "error")
+    const freed = this.mem.free(pid)
+    this.appendLine(`Freed ${freed} blocks for PID ${pid}`, "output")
+  }
+
+  cmdMemmap() {
+    if (!this.mem) return this.appendLine("Memory controller not available", "error")
+    const s = this.mem.getStatus()
+    this.appendLine(`Memory: ${s.total} total, ${s.used} used, ${s.free} free, ${s.frag} fragmented`, "output")
+    this.appendLine(`Strategy: ${this.mem.strategy}`, "output")
+    this.appendLine(`Utilization: ${Math.round((s.used + s.frag) / s.total * 100)}%`, "output")
+  }
+
+  cmdUptime() {
+    if (!this.pm) return this.appendLine("Process manager not available", "error")
+    this.appendLine(`System uptime: ${this.pm.time} ticks`, "output")
+  }
+
+  // ── File system commands ──
+
+  cmdLs(args) {
+    if (!this.fs) return this.appendLine("Filesystem not available", "error")
+    const result = this.fs.ls(args[0])
+    if (result.success) this.appendLine(result.output, "output")
+    else this.appendLine(result.error, "error")
+  }
+
+  cmdCd(args) {
+    if (!this.fs) return this.appendLine("Filesystem not available", "error")
+    const result = this.fs.cd(args[0] || "/")
+    if (!result.success) this.appendLine(result.error, "error")
+  }
+
+  cmdCat(args) {
+    if (!this.fs) return this.appendLine("Filesystem not available", "error")
+    if (!args[0]) return this.appendLine("cat: missing operand", "error")
+    const result = this.fs.cat(args[0])
+    if (result.success) this.appendLine(result.output, "output")
+    else this.appendLine(result.error, "error")
+  }
+
+  cmdMkdir(args) {
+    if (!this.fs) return this.appendLine("Filesystem not available", "error")
+    if (!args[0]) return this.appendLine("mkdir: missing operand", "error")
+    const result = this.fs.mkdir(args[0])
+    if (result.success) this.appendLine(result.output, "output")
+    else this.appendLine(result.error, "error")
+  }
+
+  cmdTouch(args) {
+    if (!this.fs) return this.appendLine("Filesystem not available", "error")
+    if (!args[0]) return this.appendLine("touch: missing operand", "error")
+    const result = this.fs.touch(args[0])
+    if (result.success) this.appendLine(result.output, "output")
+    else this.appendLine(result.error, "error")
+  }
+
+  cmdRm(args) {
+    if (!this.fs) return this.appendLine("Filesystem not available", "error")
+    if (!args[0]) return this.appendLine("rm: missing operand", "error")
+    const result = this.fs.rm(args[0])
+    if (result.success) this.appendLine(result.output, "output")
+    else this.appendLine(result.error, "error")
+  }
+
+  cmdPwd() {
+    if (!this.fs) return this.appendLine("Filesystem not available", "error")
+    this.appendLine(this.fs.currentPath, "output")
+  }
+
+  appendLine(text, className) {
+    const div = document.createElement("div")
+    div.className = `terminal-line ${className}`
+    div.textContent = text
+    this.outputTarget.appendChild(div)
     this.outputTarget.scrollTop = this.outputTarget.scrollHeight
-  }
-
-  clear() {
-    this.outputTarget.innerHTML = ""
-  }
-
-  switchTab(e, tabName) {
-    const tab = tabName || (e && e.currentTarget.dataset.tab)
-    if (!tab) return
-
-    // Update tab buttons
-    document.querySelectorAll(".tab-btn").forEach(btn => {
-      btn.classList.toggle("active", btn.dataset.tab === tab)
-    })
-
-    // Update panels
-    document.querySelectorAll(".tab-panel").forEach(panel => {
-      panel.classList.toggle("active", panel.dataset.tabPanel === tab)
-    })
   }
 }
