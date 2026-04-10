@@ -23,6 +23,10 @@ export default class extends Controller {
     return this.element._memoryController
   }
 
+  get fs() {
+    return this.element._filesystemController
+  }
+
   toggle() {
     this.collapsed = !this.collapsed
     this.panelTarget.classList.toggle("collapsed", this.collapsed)
@@ -91,6 +95,27 @@ export default class extends Controller {
       case "uptime":
         this.cmdUptime()
         break
+      case "ls":
+        this.cmdLs(args)
+        break
+      case "cd":
+        this.cmdCd(args)
+        break
+      case "cat":
+        this.cmdCat(args)
+        break
+      case "mkdir":
+        this.cmdMkdir(args)
+        break
+      case "touch":
+        this.cmdTouch(args)
+        break
+      case "rm":
+        this.cmdRm(args)
+        break
+      case "pwd":
+        this.cmdPwd()
+        break
       default:
         this.appendLine(`command not found: ${cmd}. Type 'help' for available commands.`, "error")
     }
@@ -108,6 +133,13 @@ export default class extends Controller {
       "  memmap            Show memory map summary",
       "  uptime            Show system uptime",
       "  clear             Clear terminal output",
+      "  ls [path]         List directory contents",
+      "  cd [path]         Change directory",
+      "  cat <file>        Show file contents",
+      "  mkdir <name>      Create directory",
+      "  touch <name>      Create empty file",
+      "  rm <name>         Remove file or empty directory",
+      "  pwd               Print working directory",
     ]
     lines.forEach(l => this.appendLine(l, "output"))
   }
@@ -143,17 +175,35 @@ export default class extends Controller {
 
   cmdAlloc(args) {
     if (!this.mem) return this.appendLine("Memory controller not available", "error")
-    const pid = parseInt(args[0])
-    const size = parseInt(args[1])
-    if (isNaN(pid) || isNaN(size)) return this.appendLine("Usage: alloc <pid> <blocks>", "error")
-    if (size <= 0 || size > 64) return this.appendLine("Block count must be 1-64", "error")
 
-    const color = PROCESS_COLORS[(pid - 1) % PROCESS_COLORS.length]
-    const start = this.mem.allocate(pid, size, color)
-    if (start >= 0) {
-      this.appendLine(`Allocated ${size} blocks for PID ${pid} starting at block ${start}`, "output")
+    // Support both "alloc <pid> <n>" (original) and "alloc <n>" (allocate to latest process)
+    let pid, size
+    if (args.length >= 2) {
+      pid = parseInt(args[0])
+      size = parseInt(args[1])
+    } else if (args.length === 1) {
+      size = parseInt(args[0])
+      if (!this.pm || this.pm.processes.length === 0) {
+        return this.appendLine("No processes — run 'spawn' first", "error")
+      }
+      const latest = this.pm.processes[this.pm.processes.length - 1]
+      pid = latest.pid
     } else {
-      this.appendLine(`Failed to allocate ${size} contiguous blocks for PID ${pid}`, "error")
+      return this.appendLine("Usage: alloc <pid> <blocks> or alloc <blocks>", "error")
+    }
+
+    if (isNaN(pid) || isNaN(size)) return this.appendLine("Usage: alloc <pid> <blocks>", "error")
+    if (size <= 0 || size > 64) return this.appendLine("Block count must be 1-60", "error")
+
+    const proc = this.pm ? this.pm.processes.find(p => p.pid === pid) : null
+    const color = PROCESS_COLORS[(pid - 1) % PROCESS_COLORS.length]
+    const name = proc ? proc.name : `P${pid}`
+    const start = this.mem.allocate(pid, size, color, name)
+    if (start >= 0) {
+      const addr = "0x" + start.toString(16).toUpperCase().padStart(2, "0")
+      this.appendLine(`Allocated ${size} blocks for PID ${pid} (${name}) at ${addr}`, "output")
+    } else {
+      this.appendLine(`Failed to allocate ${size} blocks for PID ${pid}`, "error")
     }
   }
 
@@ -169,12 +219,65 @@ export default class extends Controller {
     if (!this.mem) return this.appendLine("Memory controller not available", "error")
     const s = this.mem.getStatus()
     this.appendLine(`Memory: ${s.total} total, ${s.used} used, ${s.free} free, ${s.frag} fragmented`, "output")
+    this.appendLine(`Strategy: ${this.mem.strategy}`, "output")
     this.appendLine(`Utilization: ${Math.round((s.used + s.frag) / s.total * 100)}%`, "output")
   }
 
   cmdUptime() {
     if (!this.pm) return this.appendLine("Process manager not available", "error")
     this.appendLine(`System uptime: ${this.pm.time} ticks`, "output")
+  }
+
+  // ── File system commands ──
+
+  cmdLs(args) {
+    if (!this.fs) return this.appendLine("Filesystem not available", "error")
+    const result = this.fs.ls(args[0])
+    if (result.success) this.appendLine(result.output, "output")
+    else this.appendLine(result.error, "error")
+  }
+
+  cmdCd(args) {
+    if (!this.fs) return this.appendLine("Filesystem not available", "error")
+    const result = this.fs.cd(args[0] || "/")
+    if (!result.success) this.appendLine(result.error, "error")
+  }
+
+  cmdCat(args) {
+    if (!this.fs) return this.appendLine("Filesystem not available", "error")
+    if (!args[0]) return this.appendLine("cat: missing operand", "error")
+    const result = this.fs.cat(args[0])
+    if (result.success) this.appendLine(result.output, "output")
+    else this.appendLine(result.error, "error")
+  }
+
+  cmdMkdir(args) {
+    if (!this.fs) return this.appendLine("Filesystem not available", "error")
+    if (!args[0]) return this.appendLine("mkdir: missing operand", "error")
+    const result = this.fs.mkdir(args[0])
+    if (result.success) this.appendLine(result.output, "output")
+    else this.appendLine(result.error, "error")
+  }
+
+  cmdTouch(args) {
+    if (!this.fs) return this.appendLine("Filesystem not available", "error")
+    if (!args[0]) return this.appendLine("touch: missing operand", "error")
+    const result = this.fs.touch(args[0])
+    if (result.success) this.appendLine(result.output, "output")
+    else this.appendLine(result.error, "error")
+  }
+
+  cmdRm(args) {
+    if (!this.fs) return this.appendLine("Filesystem not available", "error")
+    if (!args[0]) return this.appendLine("rm: missing operand", "error")
+    const result = this.fs.rm(args[0])
+    if (result.success) this.appendLine(result.output, "output")
+    else this.appendLine(result.error, "error")
+  }
+
+  cmdPwd() {
+    if (!this.fs) return this.appendLine("Filesystem not available", "error")
+    this.appendLine(this.fs.currentPath, "output")
   }
 
   appendLine(text, className) {

@@ -1,4 +1,4 @@
-<div class="app" data-controller="process-manager scheduler memory terminal navigation">
+<div class="app" data-controller="process-manager scheduler memory terminal navigation filesystem">
   <!-- Top Navigation Bar -->
   <nav class="top-nav">
     <div class="nav-brand">OS Simulator</div>
@@ -105,15 +105,85 @@
         <div class="panel-header">
           <h2>Memory Management</h2>
         </div>
-        <p class="placeholder-text">Memory management visualization — switch to Memory tab above.</p>
+        <div class="memory-tab-body">
+          <!-- Strategy Selector -->
+          <div class="strategy-row">
+            <span class="strategy-label">Allocation Strategy:</span>
+            <div class="strategy-buttons" data-memory-target="strategyButtons">
+              <button class="algo-tab active" data-action="click->memory#setStrategy" data-strategy="first-fit">First-Fit</button>
+              <button class="algo-tab" data-action="click->memory#setStrategy" data-strategy="best-fit">Best-Fit</button>
+              <button class="algo-tab" data-action="click->memory#setStrategy" data-strategy="worst-fit">Worst-Fit</button>
+            </div>
+          </div>
+
+          <!-- Allocation Timeline -->
+          <div class="timeline-section">
+            <h3 class="section-title">Allocation Timeline</h3>
+            <div class="timeline-log" data-memory-target="timeline"></div>
+          </div>
+
+          <!-- Current Allocations Table -->
+          <div class="allocations-section">
+            <h3 class="section-title">Current Allocations</h3>
+            <table class="alloc-table">
+              <thead>
+                <tr>
+                  <th>PID</th>
+                  <th>Process</th>
+                  <th>Start Addr</th>
+                  <th>Blocks</th>
+                  <th>Usage</th>
+                </tr>
+              </thead>
+              <tbody data-memory-target="allocTable"></tbody>
+            </table>
+          </div>
+        </div>
       </div>
 
       <!-- File System Tab -->
       <div class="tab-content" data-tab-content="filesystem">
-        <div class="panel-header">
-          <h2>File System</h2>
+        <!-- FS Toolbar -->
+        <div class="fs-toolbar">
+          <button class="fs-toolbar-btn" data-action="click->filesystem#goBack" title="Back">&#9664;</button>
+          <button class="fs-toolbar-btn" data-action="click->filesystem#goForward" title="Forward">&#9654;</button>
+          <button class="fs-toolbar-btn" data-action="click->filesystem#goUp" title="Up">&#9650;</button>
+          <div class="fs-path-bar" data-filesystem-target="pathBar">/</div>
+          <button class="btn btn-accent btn-sm" data-action="click->filesystem#newFile">+ New File</button>
+          <button class="btn btn-accent btn-sm" data-action="click->filesystem#newDir">+ New Dir</button>
         </div>
-        <p class="placeholder-text">File system tree visualization — coming soon.</p>
+
+        <!-- FS Workspace: Tree | Contents | Inode -->
+        <div class="fs-workspace">
+          <!-- Left: Directory Tree -->
+          <div class="fs-tree-panel">
+            <div class="panel-header"><h2>Directory Tree</h2></div>
+            <div class="fs-tree-body">
+              <div class="dir-tree" data-filesystem-target="tree"></div>
+            </div>
+          </div>
+
+          <!-- Center: Contents / File Preview -->
+          <div class="fs-content-panel">
+            <div class="panel-header"><h2 data-filesystem-target="contentHeader">Contents of /</h2></div>
+            <div class="fs-content-body">
+              <div class="dir-contents" data-filesystem-target="contents"></div>
+              <div class="file-preview" data-filesystem-target="preview" style="display:none;">
+                <pre class="file-preview-code" data-filesystem-target="previewCode"></pre>
+              </div>
+            </div>
+          </div>
+
+          <!-- Right: Inode Info -->
+          <div class="fs-inode-panel">
+            <div class="panel-header"><h2>Inode Info</h2></div>
+            <div class="fs-inode-body">
+              <div class="inode-info" data-filesystem-target="inodeInfo">
+                <p class="placeholder-text">Select a file or directory to view inode information.</p>
+              </div>
+            </div>
+          </div>
+        </div>
       </div>
 
       <!-- IPC Tab -->
@@ -134,14 +204,17 @@
     </main>
 
     <!-- Right Sidebar: Memory Map -->
-    <aside class="panel panel-right">
+    <aside class="panel panel-right" style="position:relative;">
       <div class="panel-header">
         <h2>Memory Map</h2>
         <span class="badge" data-memory-target="usagePercent">34%</span>
       </div>
       <div class="panel-body">
-        <div class="memory-grid" data-memory-target="grid">
-          <!-- 64 blocks filled by Stimulus -->
+        <div class="memory-grid-wrapper">
+          <div class="memory-addresses" data-memory-target="addresses"></div>
+          <div class="memory-grid" data-memory-target="grid">
+            <!-- 64 blocks filled by Stimulus -->
+          </div>
         </div>
         <div class="memory-legend">
           <span class="legend-item"><span class="legend-color" style="background:#e74c3c"></span>Kernel</span>
@@ -164,6 +237,7 @@
           <span>Fragmented</span><span data-memory-target="fragBlocks">0</span>
         </div>
       </div>
+      <div class="mem-tooltip" data-memory-target="tooltip" style="display:none;"></div>
     </aside>
   </div>
 

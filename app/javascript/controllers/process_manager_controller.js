@@ -65,7 +65,7 @@ export default class extends Controller {
     this.processes.forEach(p => {
       if (p.pid === 1) return
       const size = Math.floor(Math.random() * 6) + 3 // 3-8 blocks
-      this.mem.allocate(p.pid, size, p.color)
+      this.mem.allocate(p.pid, size, p.color, p.name)
     })
   }
 
@@ -86,7 +86,7 @@ export default class extends Controller {
     // Allocate 3-8 memory blocks
     if (this.mem) {
       const size = Math.floor(Math.random() * 6) + 3
-      this.mem.allocate(proc.pid, size, proc.color)
+      this.mem.allocate(proc.pid, size, proc.color, proc.name)
     }
 
     // After a brief moment, set state to WAIT

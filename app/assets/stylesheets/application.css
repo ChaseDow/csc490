@@ -702,6 +702,470 @@ html, body {
   font-size: 12px;
 }
 
+/* ===== Memory Tab Center Panel ===== */
+.memory-tab-body {
+  flex: 1;
+  padding: 12px 14px;
+  overflow-y: auto;
+}
+
+.strategy-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+  flex-wrap: wrap;
+}
+
+.strategy-label {
+  font-size: 11px;
+  color: var(--text-secondary);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.strategy-buttons {
+  display: flex;
+  gap: 2px;
+}
+
+.section-title {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: var(--text-muted);
+  margin-bottom: 8px;
+}
+
+/* Timeline */
+.timeline-section {
+  margin-bottom: 16px;
+}
+
+.timeline-log {
+  max-height: 200px;
+  overflow-y: auto;
+  background: var(--bg-primary);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.timeline-entry {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 8px;
+  background: var(--bg-panel);
+  border-radius: 3px;
+  font-size: 11px;
+  animation: tl-fadein 0.3s ease;
+}
+
+@keyframes tl-fadein {
+  from { opacity: 0; transform: translateY(6px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+.tl-time {
+  color: var(--text-muted);
+  min-width: 40px;
+  flex-shrink: 0;
+}
+
+.tl-action {
+  font-weight: 700;
+  font-size: 10px;
+  min-width: 42px;
+  text-align: center;
+}
+
+.tl-action--alloc { color: var(--accent); }
+.tl-action--free  { color: var(--orange); }
+
+.tl-detail {
+  color: var(--text-secondary);
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tl-blocks {
+  display: flex;
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+.timeline-block-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  display: inline-block;
+}
+
+/* Allocations Table */
+.allocations-section {
+  margin-top: 8px;
+}
+
+.alloc-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.alloc-table th {
+  text-align: left;
+  padding: 6px 8px;
+  font-size: 10px;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  border-bottom: 1px solid var(--border);
+  letter-spacing: 0.5px;
+}
+
+.alloc-table td {
+  padding: 5px 8px;
+  border-bottom: 1px solid var(--border);
+}
+
+.usage-bar {
+  height: 6px;
+  width: 80px;
+  background: var(--bg-primary);
+  border-radius: 3px;
+  overflow: hidden;
+}
+
+.usage-bar-fill {
+  height: 100%;
+  border-radius: 3px;
+  transition: width 0.3s;
+}
+
+/* Memory Grid Wrapper (hex addresses) */
+.memory-grid-wrapper {
+  display: flex;
+  gap: 4px;
+}
+
+.memory-addresses {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 4px 0;
+}
+
+.mem-addr-label {
+  font-size: 9px;
+  color: var(--text-muted);
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding-right: 2px;
+}
+
+.memory-grid-wrapper .memory-grid {
+  flex: 1;
+}
+
+/* Address labels auto-size from the grid's implicit row height */
+.memory-grid-wrapper .memory-addresses {
+  padding: 4px 0;
+  gap: 3px;
+}
+.memory-grid-wrapper .mem-addr-label {
+  flex: 1;
+}
+
+/* Memory Tooltip */
+.mem-tooltip {
+  position: absolute;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-light);
+  border-radius: 4px;
+  padding: 4px 10px;
+  font-size: 11px;
+  color: var(--text-primary);
+  pointer-events: none;
+  z-index: 100;
+  white-space: nowrap;
+}
+
+.mem-tooltip strong {
+  color: var(--accent);
+}
+
+/* Fade-out animation for freed blocks */
+@keyframes mem-alloc-in {
+  from { opacity: 0; transform: scale(0.5); }
+  to   { opacity: 1; transform: scale(1); }
+}
+
+@keyframes mem-free-out {
+  from { opacity: 1; transform: scale(1); }
+  to   { opacity: 0.2; transform: scale(0.6); }
+}
+
+.mem-alloc-in { animation: mem-alloc-in 0.35s ease; }
+.mem-free-out { animation: mem-free-out 0.35s ease; }
+
+/* ===== File System Tab ===== */
+.fs-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+}
+
+.fs-toolbar-btn {
+  background: var(--bg-secondary);
+  border: 1px solid var(--border);
+  color: var(--text-secondary);
+  width: 28px;
+  height: 28px;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 11px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.15s;
+  font-family: var(--font-mono);
+}
+
+.fs-toolbar-btn:hover {
+  color: var(--text-primary);
+  border-color: var(--border-light);
+}
+
+.fs-path-bar {
+  flex: 1;
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 5px 12px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--accent);
+}
+
+.btn-sm {
+  padding: 4px 10px;
+  font-size: 11px;
+}
+
+/* FS Workspace */
+.fs-workspace {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.fs-tree-panel {
+  width: 200px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  border-right: 1px solid var(--border);
+  background: var(--bg-panel);
+}
+
+.fs-tree-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 6px;
+}
+
+.fs-content-panel {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  border-right: 1px solid var(--border);
+  background: var(--bg-panel);
+}
+
+.fs-content-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 10px;
+}
+
+.fs-inode-panel {
+  width: 230px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-panel);
+}
+
+.fs-inode-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 8px;
+}
+
+/* Directory Tree */
+.dir-tree {
+  font-size: 12px;
+}
+
+.tree-node {
+  cursor: pointer;
+  user-select: none;
+}
+
+.tree-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 6px;
+  border-radius: 3px;
+  transition: background 0.1s;
+}
+
+.tree-row:hover {
+  background: var(--bg-secondary);
+}
+
+.tree-row.active {
+  background: var(--accent-dim);
+  color: var(--accent);
+}
+
+.tree-toggle {
+  width: 14px;
+  font-size: 10px;
+  color: var(--text-muted);
+  flex-shrink: 0;
+  text-align: center;
+}
+
+.tree-icon {
+  font-size: 13px;
+  flex-shrink: 0;
+}
+
+.tree-name {
+  flex: 1;
+}
+
+.tree-children {
+  padding-left: 14px;
+  display: none;
+}
+
+.tree-children.expanded {
+  display: block;
+}
+
+/* Directory Contents Grid */
+.dir-contents {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+  gap: 8px;
+}
+
+.fs-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 12px 6px;
+  background: var(--bg-primary);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  cursor: pointer;
+  transition: all 0.15s;
+  text-align: center;
+}
+
+.fs-card:hover {
+  border-color: var(--accent-dim);
+  background: var(--bg-secondary);
+}
+
+.fs-card.active {
+  border-color: var(--accent);
+  background: var(--accent-dim);
+}
+
+.fs-card-icon {
+  font-size: 26px;
+}
+
+.fs-card-name {
+  font-size: 11px;
+  color: var(--text-primary);
+  word-break: break-all;
+  max-width: 100%;
+}
+
+/* File Preview */
+.file-preview {
+  overflow: auto;
+  flex: 1;
+}
+
+.file-preview-code {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1.6;
+  padding: 12px;
+  background: var(--bg-primary);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  color: var(--text-primary);
+  white-space: pre-wrap;
+}
+
+.file-preview-code .line-num {
+  display: inline-block;
+  width: 32px;
+  text-align: right;
+  margin-right: 14px;
+  color: var(--text-muted);
+  user-select: none;
+}
+
+/* Inode Info */
+.inode-info {
+  font-size: 12px;
+}
+
+.inode-row {
+  display: flex;
+  justify-content: space-between;
+  padding: 5px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.inode-label {
+  color: var(--text-secondary);
+}
+
+.inode-value {
+  color: var(--text-primary);
+  text-align: right;
+}
+
+.inode-accent {
+  color: var(--accent);
+}
+
+.inode-small {
+  font-size: 10px;
+}
+
 /* ===== Scrollbar ===== */
 ::-webkit-scrollbar {
   width: 6px;
@@ -721,20 +1185,4 @@ html, body {
   background: var(--text-muted);
 }
 
-/* ===== Tooltip ===== */
-.mem-block[data-tooltip]:hover::after {
-  content: attr(data-tooltip);
-  position: absolute;
-  bottom: calc(100% + 4px);
-  left: 50%;
-  transform: translateX(-50%);
-  background: var(--bg-secondary);
-  color: var(--text-primary);
-  padding: 3px 8px;
-  border-radius: 3px;
-  font-size: 10px;
-  white-space: nowrap;
-  border: 1px solid var(--border);
-  z-index: 10;
-  pointer-events: none;
-}
+/* Tooltip is now rendered via JS (mem-tooltip class) */
