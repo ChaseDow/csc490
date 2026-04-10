@@ -176,7 +176,6 @@ export default class extends Controller {
   cmdAlloc(args) {
     if (!this.mem) return this.appendLine("Memory controller not available", "error")
 
-    // Support both "alloc <pid> <n>" (original) and "alloc <n>" (allocate to latest process)
     let pid, size
     if (args.length >= 2) {
       pid = parseInt(args[0])
