@@ -27,6 +27,19 @@ export default class extends Controller {
     return this.element._filesystemController
   }
 
+  get ipc() {
+    return this.element._ipcController
+  }
+
+  switchTab(event) {
+    const tabName = event.currentTarget.dataset.tab
+    this.element.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"))
+    event.currentTarget.classList.add("active")
+    this.element.querySelectorAll("[data-tab-panel]").forEach(p => {
+      p.classList.toggle("active", p.dataset.tabPanel === tabName)
+    })
+  }
+
   toggle() {
     this.collapsed = !this.collapsed
     this.panelTarget.classList.toggle("collapsed", this.collapsed)
@@ -116,6 +129,18 @@ export default class extends Controller {
       case "pwd":
         this.cmdPwd()
         break
+      case "sem":
+        this.cmdIpc("sem", args)
+        break
+      case "mutex":
+        this.cmdIpc("mutex", args)
+        break
+      case "mq":
+        this.cmdIpc("mq", args)
+        break
+      case "ipc":
+        this.cmdIpcStatus()
+        break
       default:
         this.appendLine(`command not found: ${cmd}. Type 'help' for available commands.`, "error")
     }
@@ -140,6 +165,16 @@ export default class extends Controller {
       "  touch <name>      Create empty file",
       "  rm <name>         Remove file or empty directory",
       "  pwd               Print working directory",
+      "  ipc               Show IPC resource status",
+      "  sem create <n> <c>    Create semaphore with count c",
+      "  sem wait <n> <pid>    Semaphore wait / P()",
+      "  sem signal <n>        Semaphore signal / V()",
+      "  mutex create <n>      Create mutex",
+      "  mutex lock <n> <pid>  Acquire mutex",
+      "  mutex unlock <n>      Release mutex",
+      "  mq create <n>         Create message queue",
+      "  mq send <n> <p> <msg> Send message",
+      "  mq recv <n> <pid>     Receive message",
     ]
     lines.forEach(l => this.appendLine(l, "output"))
   }
@@ -277,6 +312,31 @@ export default class extends Controller {
   cmdPwd() {
     if (!this.fs) return this.appendLine("Filesystem not available", "error")
     this.appendLine(this.fs.currentPath, "output")
+  }
+
+  // ── IPC commands ──
+
+  cmdIpc(cmd, args) {
+    if (!this.ipc) return this.appendLine("IPC controller not available", "error")
+    const result = this.ipc.handleTerminalCommand(cmd, args)
+    if (result.success) this.appendLine(result.output, "output")
+    else this.appendLine(result.error, "error")
+  }
+
+  cmdIpcStatus() {
+    if (!this.ipc) return this.appendLine("IPC controller not available", "error")
+    const resources = Object.values(this.ipc.resources)
+    if (resources.length === 0) return this.appendLine("No IPC resources created", "output")
+    this.appendLine("NAME          TYPE        COUNT  HELD  WAITING", "output")
+    this.appendLine("------------  ----------  -----  ----  -------", "output")
+    resources.forEach(r => {
+      const name = r.name.padEnd(12)
+      const type = r.type.padEnd(10)
+      this.appendLine(
+        `${name}  ${type}  ${String(r.count).padStart(5)}  ${String(r.heldBy.length).padStart(4)}  ${r.waitQueue.length}`,
+        "output"
+      )
+    })
   }
 
   appendLine(text, className) {
