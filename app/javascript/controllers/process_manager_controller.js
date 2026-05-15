@@ -44,6 +44,7 @@ export default class extends Controller {
       { name: "bash", state: "WAIT", cpu: 0.0, burst: 4, priority: 5 },
       { name: "sshd", state: "RUN", cpu: 1.3, burst: 6, priority: 3 },
       { name: "nginx", state: "BLK", cpu: 0.0, burst: 10, priority: 2 },
+      { name: "cron", state: "WAIT", cpu: 0.0, burst: 5, priority: 4 },
     ]
     seeds.forEach(s => {
       this.processes.push({
@@ -61,12 +62,33 @@ export default class extends Controller {
 
   _allocateSeeded() {
     if (!this.mem) return
-    // Skip PID 1 (kernel) — kernel blocks are already reserved in memory controller
-    this.processes.forEach(p => {
-      if (p.pid === 1) return
-      const size = Math.floor(Math.random() * 6) + 3 // 3-8 blocks
-      this.mem.allocate(p.pid, size, p.color, p.name)
+    // Interleave real-process allocations with "phantom" scratch allocations
+    // that we immediately free. This leaves holes of size 6 and 4 between
+    // live processes so first-fit/best-fit/worst-fit visibly diverge for
+    // new allocations — without making any real process non-resident.
+    const PHANTOM_COLOR = "#5a6478"
+    const order = [
+      { pid: 2,  size: 5 },                 // init
+      { pid: 90, size: 6, phantom: true },  // → 6-block hole
+      { pid: 3,  size: 4 },                 // bash
+      { pid: 4,  size: 3 },                 // sshd
+      { pid: 91, size: 4, phantom: true },  // → 4-block hole
+      { pid: 5,  size: 6 },                 // nginx
+      { pid: 6,  size: 2 },                 // cron
+    ]
+    order.forEach(({ pid, size, phantom }) => {
+      if (phantom) {
+        this.mem.allocate(pid, size, PHANTOM_COLOR, "scratch")
+      } else {
+        const p = this.processes.find(x => x.pid === pid)
+        if (p) this.mem.allocate(pid, size, p.color, p.name)
+      }
     })
+    this.mem.free(90)
+    this.mem.free(91)
+    // Clear the timeline noise produced by the synthetic seed so the user
+    // sees a blank log of activity from T=0.
+    this.mem.resetTimeline()
   }
 
   spawnProcess() {

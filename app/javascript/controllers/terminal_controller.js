@@ -192,7 +192,7 @@ export default class extends Controller {
     }
 
     if (isNaN(pid) || isNaN(size)) return this.appendLine("Usage: alloc <pid> <blocks>", "error")
-    if (size <= 0 || size > 64) return this.appendLine("Block count must be 1-60", "error")
+    if (size <= 0 || size > 60) return this.appendLine("Block count must be 1-60", "error")
 
     const proc = this.pm ? this.pm.processes.find(p => p.pid === pid) : null
     const color = PROCESS_COLORS[(pid - 1) % PROCESS_COLORS.length]

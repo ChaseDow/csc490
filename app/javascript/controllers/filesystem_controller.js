@@ -358,7 +358,15 @@ export default class extends Controller {
       row.classList.toggle("active", row.dataset.path === path)
     })
 
-    // Auto-expand parents
+    // Collapse every branch first so we don't leak open siblings from earlier navs.
+    this.treeTarget.querySelectorAll(".tree-children.expanded").forEach(c => {
+      c.classList.remove("expanded")
+    })
+    this.treeTarget.querySelectorAll(".tree-toggle").forEach(t => {
+      if (t.textContent === "\u25BC") t.textContent = "\u25B6"
+    })
+
+    // Re-expand only the ancestors of the active path.
     const parts = path.split("/").filter(Boolean)
     let current = ""
     for (const part of parts) {

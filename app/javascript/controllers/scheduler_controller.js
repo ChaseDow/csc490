@@ -19,6 +19,9 @@ export default class extends Controller {
     this.completed = 0
     this.totalWait = 0
     this.lastPid = null
+    this.hasDispatched = false
+    // pid → first tick the process actually ran on CPU; used for wait time
+    this.firstRunTick = new Map()
   }
 
   get pm() {
@@ -51,6 +54,12 @@ export default class extends Controller {
 
     if (procs.length === 0) {
       this.history.push({ pid: null, name: "idle", color: null })
+      // Idle counts as leaving the previous process, so the next dispatch
+      // (if any) will register as a context switch.
+      if (this.hasDispatched && this.lastPid !== null) {
+        this.contextSwitches++
+      }
+      this.lastPid = null
       this.renderGantt()
       this.renderStats()
       // All processes finished — stop auto-run
@@ -85,11 +94,18 @@ export default class extends Controller {
         break
     }
 
-    // Track context switches
-    if (this.lastPid !== null && this.lastPid !== chosen.pid) {
+    // Track context switches (any change of who's on CPU, including
+    // resumption after an idle tick).
+    if (this.hasDispatched && this.lastPid !== chosen.pid) {
       this.contextSwitches++
     }
+    this.hasDispatched = true
     this.lastPid = chosen.pid
+
+    // Track first dispatch tick for wait-time computation
+    if (!this.firstRunTick.has(chosen.pid)) {
+      this.firstRunTick.set(chosen.pid, this.pm.time)
+    }
 
     // Update process states
     procs.forEach(p => {
@@ -106,7 +122,12 @@ export default class extends Controller {
     chosen.burst--
     if (chosen.burst <= 0) {
       this.completed++
+      const firstRun = this.firstRunTick.get(chosen.pid) ?? this.pm.time
+      this.totalWait += Math.max(0, firstRun - (chosen.arrivalTime || 0))
+      this.firstRunTick.delete(chosen.pid)
       this.pm.killProcess(chosen.pid)
+      // Process finished — next process should start a fresh RR quantum.
+      this.rrTicks = 0
     }
 
     this.history.push({ pid: chosen.pid, name: chosen.name, color: chosen.color })
@@ -150,8 +171,10 @@ export default class extends Controller {
     this.completed = 0
     this.totalWait = 0
     this.lastPid = null
+    this.hasDispatched = false
     this.rrIndex = 0
     this.rrTicks = 0
+    this.firstRunTick = new Map()
     this.renderGantt()
     this.renderStats()
   }
@@ -177,8 +200,10 @@ export default class extends Controller {
     const total = this.history.length || 1
     const busyTicks = this.history.filter(h => h.pid !== null).length
 
-    this.throughputTarget.textContent = (this.completed / total * 10).toFixed(2)
-    this.avgWaitTarget.textContent = total > 0 ? (total / Math.max(1, this.completed)).toFixed(1) : "0.0"
+    this.throughputTarget.textContent = (this.completed / total).toFixed(3)
+    this.avgWaitTarget.textContent = this.completed > 0
+      ? (this.totalWait / this.completed).toFixed(1)
+      : "0.0"
     this.cpuUtilTarget.textContent = Math.round(busyTicks / total * 100) + "%"
     this.ctxSwitchesTarget.textContent = this.contextSwitches
   }

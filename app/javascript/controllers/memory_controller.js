@@ -53,7 +53,7 @@ export default class extends Controller {
       this._fill(start, size, pid, color, processName)
       this.allocations.push({ pid, processName: processName || `P${pid}`, start, size, color })
       this.simTime++
-      this._addTimelineEntry("alloc", pid, processName || `P${pid}`, size, start, color)
+      this._addTimelineEntry("alloc", pid, processName || `P${pid}`, size, start, color, this._lastFitInfo)
       this._animateBlocks(start, size, "mem-alloc-in")
       this.render()
       this.renderAllocTable()
@@ -120,19 +120,29 @@ export default class extends Controller {
       }
     }
 
-    if (gaps.length === 0) return -1
+    if (gaps.length === 0) {
+      this._lastFitInfo = null
+      return -1
+    }
 
+    let chosen
     switch (this.strategy) {
       case "best-fit":
-        gaps.sort((a, b) => a.size - b.size)
-        return gaps[0].start
+        chosen = [...gaps].sort((a, b) => a.size - b.size)[0]
+        break
       case "worst-fit":
-        gaps.sort((a, b) => b.size - a.size)
-        return gaps[0].start
+        chosen = [...gaps].sort((a, b) => b.size - a.size)[0]
+        break
       case "first-fit":
       default:
-        return gaps[0].start
+        chosen = gaps[0]
     }
+    this._lastFitInfo = {
+      strategy: this.strategy,
+      gapSize: chosen.size,
+      gapCount: gaps.length
+    }
+    return chosen.start
   }
 
   free(pid) {
@@ -147,26 +157,25 @@ export default class extends Controller {
       }
     }
 
-    // Animate fadeout then clear
+    // Animate fadeout, but mark state free synchronously so subsequent
+    // allocations see the holes immediately.
     this._animateBlocksFree(freedIndices)
-
-    setTimeout(() => {
-      freedIndices.forEach(i => {
-        this.blocks[i].state = "free"
-        this.blocks[i].processId = null
-        this.blocks[i].processName = null
-        this.blocks[i].color = null
-      })
-      this._cleanOrphanedFragments()
-      this.render()
-      this.renderAllocTable()
-    }, 350)
+    freedIndices.forEach(i => {
+      this.blocks[i].state = "free"
+      this.blocks[i].processId = null
+      this.blocks[i].processName = null
+      this.blocks[i].color = null
+    })
+    this._cleanOrphanedFragments()
 
     if (allocIdx >= 0) {
       this.simTime++
       this._addTimelineEntry("free", pid, alloc.processName, alloc.size, alloc.start, alloc.color)
       this.allocations.splice(allocIdx, 1)
     }
+
+    this.render()
+    this.renderAllocTable()
 
     return freedIndices.length
   }
@@ -203,11 +212,24 @@ export default class extends Controller {
   }
 
   _cleanOrphanedFragments() {
+    // Single-pass scan: a "fragmented" block is only meaningful if there is
+    // a live process block both before and after it. Build prefix/suffix
+    // "hasProcess" arrays once instead of slicing per block.
+    const before = new Array(BLOCK_COUNT).fill(false)
+    const after = new Array(BLOCK_COUNT).fill(false)
+    let seen = false
+    for (let i = KERNEL_BLOCKS; i < BLOCK_COUNT; i++) {
+      before[i] = seen
+      if (this.blocks[i].state === "process") seen = true
+    }
+    seen = false
+    for (let i = BLOCK_COUNT - 1; i >= KERNEL_BLOCKS; i--) {
+      after[i] = seen
+      if (this.blocks[i].state === "process") seen = true
+    }
     for (let i = KERNEL_BLOCKS; i < BLOCK_COUNT; i++) {
       if (this.blocks[i].state !== "fragmented") continue
-      const hasProcessBefore = this.blocks.slice(KERNEL_BLOCKS, i).some(b => b.state === "process")
-      const hasProcessAfter = this.blocks.slice(i + 1).some(b => b.state === "process")
-      if (!hasProcessBefore || !hasProcessAfter) {
+      if (!before[i] || !after[i]) {
         this.blocks[i].state = "free"
         this.blocks[i].processId = null
         this.blocks[i].color = null
@@ -239,7 +261,12 @@ export default class extends Controller {
 
   // ── Timeline ──
 
-  _addTimelineEntry(action, pid, processName, numBlocks, start, color) {
+  resetTimeline() {
+    this.simTime = 0
+    if (this.hasTimelineTarget) this.timelineTarget.innerHTML = ""
+  }
+
+  _addTimelineEntry(action, pid, processName, numBlocks, start, color, fitInfo) {
     if (!this.hasTimelineTarget) return
     const entry = document.createElement("div")
     entry.className = "timeline-entry"
@@ -250,10 +277,15 @@ export default class extends Controller {
 
     const addr = "0x" + start.toString(16).toUpperCase().padStart(2, "0")
 
+    let fitNote = ""
+    if (action === "alloc" && fitInfo) {
+      fitNote = ` <span class="tl-fit">[${fitInfo.strategy}: chose ${fitInfo.gapSize}-blk hole of ${fitInfo.gapCount}]</span>`
+    }
+
     entry.innerHTML = `
       <span class="tl-time">T=${this.simTime}</span>
       <span class="tl-action tl-action--${action}">${action === "alloc" ? "ALLOC" : "FREE"}</span>
-      <span class="tl-detail">P${pid} (${processName}) &mdash; ${numBlocks} blks @ ${addr}</span>
+      <span class="tl-detail">P${pid} (${processName}) &mdash; ${numBlocks} blks @ ${addr}${fitNote}</span>
       <span class="tl-blocks">${previews}</span>
     `
     this.timelineTarget.appendChild(entry)
