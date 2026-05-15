@@ -1,4 +1,4 @@
-<div class="app" data-controller="process-manager scheduler memory terminal navigation filesystem">
+<div class="app" data-controller="process-manager scheduler memory terminal navigation filesystem ipc">
   <!-- Top Navigation Bar -->
   <nav class="top-nav">
     <div class="nav-brand">OS Simulator</div>
@@ -7,7 +7,6 @@
       <button class="nav-tab" data-tab="memory">Memory</button>
       <button class="nav-tab" data-tab="filesystem">File System</button>
       <button class="nav-tab" data-tab="ipc">IPC</button>
-      <button class="nav-tab" data-tab="deadlock">Deadlock</button>
     </div>
     <div class="nav-status">
       <span class="status-dot"></span>
@@ -187,20 +186,110 @@
       </div>
 
       <!-- IPC Tab -->
-      <div class="tab-content" data-tab-content="ipc">
-        <div class="panel-header">
-          <h2>Inter-Process Communication</h2>
+      <div class="tab-content ipc-tab-content" data-tab-content="ipc">
+
+        <!-- IPC Sub-panels: left resource list | center RAG | right details -->
+        <div class="ipc-workspace">
+
+          <!-- LEFT: Resource List + Create Form -->
+          <div class="ipc-left-panel">
+            <div class="panel-header">
+              <h2>IPC Resources</h2>
+              <span class="badge" data-ipc-target="resourceCount">0</span>
+            </div>
+            <div class="panel-body">
+              <div class="ipc-create-form">
+                <label class="ipc-label">Type</label>
+                <div class="ipc-type-group" data-ipc-target="typeButtons">
+                  <button class="algo-tab active" data-action="click->ipc#setResourceType" data-type="semaphore">Semaphore</button>
+                  <button class="algo-tab" data-action="click->ipc#setResourceType" data-type="mutex">Mutex</button>
+                  <button class="algo-tab" data-action="click->ipc#setResourceType" data-type="msgqueue">Msg Queue</button>
+                </div>
+                <label class="ipc-label">Name</label>
+                <input type="text" class="ipc-input" placeholder="e.g. sem_db" data-ipc-target="resourceNameInput">
+                <div data-ipc-target="countControl">
+                  <label class="ipc-label">Initial Count</label>
+                  <input type="number" class="ipc-input" value="1" min="0" max="10" data-ipc-target="initialCountInput">
+                </div>
+                <button class="btn btn-accent ipc-create-btn" data-action="click->ipc#createResource">+ Create Resource</button>
+              </div>
+              <div class="ipc-resource-list" data-ipc-target="resourceList">
+                <!-- populated by JS -->
+              </div>
+            </div>
+          </div>
+
+          <!-- CENTER: Resource Allocation Graph (SVG) -->
+          <div class="ipc-center-panel">
+            <div class="panel-header">
+              <h2>Resource Allocation Graph</h2>
+              <div style="display:flex;align-items:center;gap:6px;">
+                <span class="ipc-deadlock-indicator" data-ipc-target="deadlockBadge" style="display:none">&#9888; DEADLOCK</span>
+                <button class="btn btn-secondary btn-sm" data-action="click->ipc#toggleAutoSim"
+                        data-ipc-target="autoBtn">Auto-Sim</button>
+                <button class="btn btn-secondary btn-sm" data-action="click->ipc#demoDeadlock"
+                        title="Create a classic deadlock between the first 2 processes and resources">Demo Deadlock</button>
+                <button class="btn btn-secondary btn-sm" data-action="click->ipc#demoContention"
+                        title="All processes contend for the first resource">Demo Contention</button>
+                <button class="btn btn-secondary btn-sm" data-action="click->ipc#resetAll">Reset</button>
+              </div>
+            </div>
+            <div class="ipc-rag-area">
+              <svg class="ipc-rag-svg" data-ipc-target="ragSvg" xmlns="http://www.w3.org/2000/svg"
+                   width="100%" height="100%"></svg>
+              <div class="ipc-rag-legend">
+                <span class="rag-legend-item">
+                  <svg width="28" height="10"><line x1="0" y1="5" x2="20" y2="5" stroke="#8b949e" stroke-width="1.5" stroke-dasharray="4,3"/><polygon points="20,2 24,5 20,8" fill="#8b949e"/></svg>
+                  Request (waiting)
+                </span>
+                <span class="rag-legend-item">
+                  <svg width="28" height="10"><line x1="0" y1="5" x2="20" y2="5" stroke="#00d4aa" stroke-width="2"/><polygon points="20,2 24,5 20,8" fill="#00d4aa"/></svg>
+                  Assignment (holding)
+                </span>
+                <span class="rag-legend-item"><span class="rag-node-circle-demo"></span> Process</span>
+                <span class="rag-legend-item"><span class="rag-node-rect-demo"></span> Resource</span>
+              </div>
+            </div>
+
+            <!-- Interaction Matrix: Process × Resource action grid -->
+            <div class="ipc-matrix-wrap">
+              <div class="ipc-matrix-label">Interaction Matrix — acquire or release resources per process</div>
+              <div class="ipc-matrix-scroll" data-ipc-target="matrix"></div>
+            </div>
+          </div>
+
+          <!-- RIGHT: Details + Wait Queue + Stats + Log -->
+          <div class="ipc-right-panel">
+            <div class="panel-header"><h2>Details</h2></div>
+            <div class="panel-body">
+              <div data-ipc-target="detailPanel">
+                <p class="placeholder-text" style="padding:8px 0">Click a node to view details.</p>
+              </div>
+
+              <div class="ipc-section-divider"></div>
+              <div class="ipc-section-label">Wait Queue</div>
+              <div class="ipc-wait-queue" data-ipc-target="waitQueue">
+                <p class="placeholder-text" style="padding:4px 0">Select a resource.</p>
+              </div>
+
+              <div class="ipc-section-divider"></div>
+              <div class="ipc-section-label">Statistics</div>
+              <div class="ipc-stats-list">
+                <div class="ipc-stat-row"><span class="ipc-stat-label">Total Waits</span><span class="ipc-stat-value" data-ipc-target="statTotalWaits">0</span></div>
+                <div class="ipc-stat-row"><span class="ipc-stat-label">Total Signals</span><span class="ipc-stat-value" data-ipc-target="statTotalSignals">0</span></div>
+                <div class="ipc-stat-row"><span class="ipc-stat-label">Blocks Caused</span><span class="ipc-stat-value" data-ipc-target="statBlocks">0</span></div>
+                <div class="ipc-stat-row"><span class="ipc-stat-label">Deadlock Checks</span><span class="ipc-stat-value" data-ipc-target="statDeadlockChecks">0</span></div>
+              </div>
+
+              <div class="ipc-section-divider"></div>
+              <div class="ipc-section-label">Operation Log</div>
+              <div class="ipc-op-log" data-ipc-target="opLog"></div>
+            </div>
+          </div>
+
         </div>
-        <p class="placeholder-text">IPC pipes and message queues — coming soon.</p>
       </div>
 
-      <!-- Deadlock Tab -->
-      <div class="tab-content" data-tab-content="deadlock">
-        <div class="panel-header">
-          <h2>Deadlock Detection</h2>
-        </div>
-        <p class="placeholder-text">Resource allocation graph — coming soon.</p>
-      </div>
     </main>
 
     <!-- Right Sidebar: Memory Map -->
