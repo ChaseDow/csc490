@@ -1230,7 +1230,7 @@ html, body {
 
 /* Right detail panel */
 .ipc-right-panel {
-  width: 230px;
+  width: 280px;
   flex-shrink: 0;
   display: flex;
   flex-direction: column;
@@ -1805,26 +1805,27 @@ html, body {
 
 /* Operation log */
 .ipc-op-log {
-  max-height: 160px;
+  max-height: 280px;
+  min-height: 160px;
   overflow-y: auto;
   background: var(--bg-primary);
   border: 1px solid var(--border);
   border-radius: 4px;
-  padding: 4px;
+  padding: 6px;
   display: flex;
   flex-direction: column;
-  gap: 1px;
+  gap: 2px;
 }
 
 .ipc-log-entry {
-  font-size: 10px;
-  padding: 2px 4px;
+  font-size: 12px;
+  padding: 3px 6px;
   border-radius: 2px;
-  line-height: 1.5;
+  line-height: 1.45;
   font-family: var(--font-mono);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .ipc-log--wait,

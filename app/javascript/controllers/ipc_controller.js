@@ -116,27 +116,26 @@ export default class extends Controller {
   demoDeadlock() {
     this.resetAll()
     const procs = this.pm ? this.pm.getProcesses().filter(p => p.pid !== 1) : []
-    const ress  = Object.values(this.resources)
+    const ress  = Object.values(this.resources).filter(r => r.type !== "msgqueue")
     if (procs.length < 2 || ress.length < 2) {
-      this._logOp("error", "Need 2+ processes and 2+ resources for deadlock demo")
+      this._logOp("error", "Need 2+ processes and 2+ binary resources for deadlock demo")
       return
     }
     const [p1, p2] = procs
     const [r1, r2] = ress
 
-    // P1 acquires R1, P2 acquires R2 — then they each wait on the other
-    if (r1.type === "mutex") { this.mutexLock(r1.id, p1.pid) }
-    else                      { this.semWait(r1.id, p1.pid)  }
+    // Force binary semantics on the chosen resources. A semaphore with
+    // count > 1 lets both processes acquire it, which breaks the cycle.
+    const binary = r => { r.initialCount = 1; r.count = 1; r.heldBy = []; r.waitQueue = [] }
+    binary(r1); binary(r2)
 
-    if (r2.type === "mutex") { this.mutexLock(r2.id, p2.pid) }
-    else                      { this.semWait(r2.id, p2.pid)  }
+    const acquire = (r, pid) => r.type === "mutex" ? this.mutexLock(r.id, pid) : this.semWait(r.id, pid)
 
-    // Now each waits on what the other holds → cycle
-    if (r2.type === "mutex") { this.mutexLock(r2.id, p1.pid) }
-    else                      { this.semWait(r2.id, p1.pid)  }
-
-    if (r1.type === "mutex") { this.mutexLock(r1.id, p2.pid) }
-    else                      { this.semWait(r1.id, p2.pid)  }
+    // P1 holds R1, P2 holds R2, then each waits on what the other holds → cycle
+    acquire(r1, p1.pid)
+    acquire(r2, p2.pid)
+    acquire(r2, p1.pid)
+    acquire(r1, p2.pid)
 
     this._logOp("block", `Demo: P${p1.pid} holds ${r1.name}, waits ${r2.name}`)
     this._logOp("block", `Demo: P${p2.pid} holds ${r2.name}, waits ${r1.name}`)
