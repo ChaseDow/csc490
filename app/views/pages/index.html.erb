@@ -326,6 +326,27 @@
           <span>Fragmented</span><span data-memory-target="fragBlocks">0</span>
         </div>
       </div>
+
+      <div class="panel-header" style="border-top:1px solid var(--border);margin-top:12px;padding-top:12px;">
+        <h2>Disk (Secondary Memory)</h2>
+        <span class="badge" data-memory-target="diskUsagePercent">0%</span>
+      </div>
+      <div class="panel-body">
+        <div class="memory-grid memory-grid--disk" data-memory-target="diskGrid"></div>
+        <div class="memory-legend" style="margin-top:6px;">
+          <span class="legend-item"><span class="legend-color" style="background:#00d4aa"></span>Swapped Process</span>
+          <span class="legend-item"><span class="legend-color" style="background:#1a1e2e"></span>Free</span>
+        </div>
+        <table class="alloc-table" style="margin-top:8px;width:100%;font-size:11px;">
+          <thead><tr><th>PID</th><th>Name</th><th>Size</th></tr></thead>
+          <tbody data-memory-target="swapTable"></tbody>
+        </table>
+      </div>
+      <div class="memory-stats">
+        <div class="mem-stat"><span>Disk Total</span><span>32 blocks</span></div>
+        <div class="mem-stat"><span>Disk Used</span><span data-memory-target="diskUsedBlocks">0 blocks</span></div>
+        <div class="mem-stat"><span>Disk Free</span><span data-memory-target="diskFreeBlocks">32 blocks</span></div>
+      </div>
       <div class="mem-tooltip" data-memory-target="tooltip" style="display:none;"></div>
     </aside>
   </div>

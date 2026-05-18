@@ -3,11 +3,13 @@ import { Controller } from "@hotwired/stimulus"
 const BLOCK_COUNT = 64
 const KERNEL_BLOCKS = 4
 const COLS = 8
+const DISK_BLOCK_COUNT = 32
 
 export default class extends Controller {
   static targets = [
     "grid", "usagePercent", "usedBlocks", "freeBlocks", "fragBlocks", "stats",
-    "strategyButtons", "timeline", "allocTable", "addresses", "tooltip"
+    "strategyButtons", "timeline", "allocTable", "addresses", "tooltip",
+    "diskGrid", "diskUsagePercent", "diskUsedBlocks", "diskFreeBlocks", "swapTable"
   ]
 
   connect() {
@@ -19,6 +21,10 @@ export default class extends Controller {
       processName: i < KERNEL_BLOCKS ? "kernel" : null,
       color: null
     }))
+    this.disk = Array.from({ length: DISK_BLOCK_COUNT }, (_, i) => ({
+      id: i, state: "free", processId: null, processName: null, color: null
+    }))
+    this.swapped = []
     this.allocations = []
     this.timelineEntries = []
     this.simTime = 0
@@ -27,6 +33,7 @@ export default class extends Controller {
 
     this.render()
     this.renderAddresses()
+    this.renderDisk()
   }
 
   // ── Strategy ──
@@ -46,17 +53,36 @@ export default class extends Controller {
   allocate(pid, size, color, processName) {
     if (size <= 0 || size > BLOCK_COUNT - KERNEL_BLOCKS) return -1
 
-    const start = this._findRegion(size)
+    // If this pid was swapped to disk, swap it back in (size/color preserved).
+    const swappedIdx = this.swapped.findIndex(s => s.pid === pid)
+    if (swappedIdx >= 0) {
+      const s = this.swapped[swappedIdx]
+      size = s.size
+      color = s.color
+      processName = s.processName
+    }
+
+    let start = this._findRegion(size)
+
+    while (start < 0) {
+      const victim = this._pickEvictionVictim(pid)
+      if (!victim) break
+      if (!this._swapOut(victim.pid)) break
+      start = this._findRegion(size)
+    }
 
     if (start >= 0) {
       // Contiguous allocation succeeded
       this._fill(start, size, pid, color, processName)
       this.allocations.push({ pid, processName: processName || `P${pid}`, start, size, color })
       this.simTime++
-      this._addTimelineEntry("alloc", pid, processName || `P${pid}`, size, start, color, this._lastFitInfo)
+      const wasSwapped = swappedIdx >= 0
+      this._addTimelineEntry(wasSwapped ? "swap-in" : "alloc", pid, processName || `P${pid}`, size, start, color, this._lastFitInfo)
       this._animateBlocks(start, size, "mem-alloc-in")
+      if (wasSwapped) this._removeFromSwap(pid)
       this.render()
       this.renderAllocTable()
+      this.renderDisk()
       return start
     }
 
@@ -96,10 +122,85 @@ export default class extends Controller {
 
     this.allocations.push({ pid, processName: processName || `P${pid}`, start: firstStart, size, color })
     this.simTime++
-    this._addTimelineEntry("alloc", pid, processName || `P${pid}`, size, firstStart, color)
+    const wasSwapped = swappedIdx >= 0
+    this._addTimelineEntry(wasSwapped ? "swap-in" : "alloc", pid, processName || `P${pid}`, size, firstStart, color)
+    if (wasSwapped) this._removeFromSwap(pid)
     this.render()
     this.renderAllocTable()
+    this.renderDisk()
     return firstStart
+  }
+
+  // ── Swap (secondary memory) ──
+
+  _pickEvictionVictim(excludePid) {
+    // Largest current allocation that isn't the one we're allocating for.
+    const candidates = this.allocations.filter(a => a.pid !== excludePid && a.pid !== 0)
+    if (candidates.length === 0) return null
+    return [...candidates].sort((a, b) => b.size - a.size)[0]
+  }
+
+  _diskFreeCount() {
+    return this.disk.reduce((n, b) => n + (b.state === "free" ? 1 : 0), 0)
+  }
+
+  _swapOut(pid) {
+    const alloc = this.allocations.find(a => a.pid === pid)
+    if (!alloc) return false
+    if (this._diskFreeCount() < alloc.size) return false
+
+    // Place onto first free disk blocks (contiguous not required for disk view).
+    let placed = 0
+    for (let i = 0; i < DISK_BLOCK_COUNT && placed < alloc.size; i++) {
+      if (this.disk[i].state === "free") {
+        this.disk[i].state = "process"
+        this.disk[i].processId = alloc.pid
+        this.disk[i].processName = alloc.processName
+        this.disk[i].color = alloc.color
+        placed++
+      }
+    }
+
+    this.swapped.push({
+      pid: alloc.pid,
+      processName: alloc.processName,
+      size: alloc.size,
+      color: alloc.color
+    })
+
+    // Clear RAM blocks belonging to this pid.
+    for (let i = KERNEL_BLOCKS; i < BLOCK_COUNT; i++) {
+      if (this.blocks[i].processId === pid) {
+        this.blocks[i].state = "free"
+        this.blocks[i].processId = null
+        this.blocks[i].processName = null
+        this.blocks[i].color = null
+      }
+    }
+    this._cleanOrphanedFragments()
+    const idx = this.allocations.findIndex(a => a.pid === pid)
+    if (idx >= 0) this.allocations.splice(idx, 1)
+
+    this.simTime++
+    this._addTimelineEntry("swap-out", alloc.pid, alloc.processName, alloc.size, 0, alloc.color)
+    return true
+  }
+
+  _removeFromSwap(pid) {
+    const idx = this.swapped.findIndex(s => s.pid === pid)
+    if (idx >= 0) this.swapped.splice(idx, 1)
+    for (let i = 0; i < DISK_BLOCK_COUNT; i++) {
+      if (this.disk[i].processId === pid) {
+        this.disk[i].state = "free"
+        this.disk[i].processId = null
+        this.disk[i].processName = null
+        this.disk[i].color = null
+      }
+    }
+  }
+
+  isSwapped(pid) {
+    return this.swapped.some(s => s.pid === pid)
   }
 
   _findRegion(size) {
@@ -147,6 +248,17 @@ export default class extends Controller {
 
   free(pid) {
     if (pid === 0) return 0
+
+    // If the process is swapped out, freeing means clearing its disk blocks.
+    if (this.isSwapped(pid)) {
+      const s = this.swapped.find(x => x.pid === pid)
+      this._removeFromSwap(pid)
+      this.simTime++
+      this._addTimelineEntry("free", pid, s.processName, s.size, 0, s.color)
+      this.renderDisk()
+      return s.size
+    }
+
     const allocIdx = this.allocations.findIndex(a => a.pid === pid)
     const alloc = allocIdx >= 0 ? this.allocations[allocIdx] : null
 
@@ -379,5 +491,30 @@ export default class extends Controller {
     this.freeBlocksTarget.textContent = `${s.free} blocks`
     this.fragBlocksTarget.textContent = `${s.frag} blocks`
     this.usagePercentTarget.textContent = `${Math.round((s.used + s.kernel + s.frag) / BLOCK_COUNT * 100)}%`
+  }
+
+  renderDisk() {
+    if (!this.hasDiskGridTarget) return
+    this.diskGridTarget.innerHTML = this.disk.map(b => {
+      const cls = `mem-block ${b.state === "process" ? "process" : "free"}`
+      const style = b.state === "process" ? `style="background:${b.color}"` : ""
+      const title = b.state === "process" ? `P${b.processId} (${b.processName})` : "Free"
+      return `<div class="${cls}" ${style} title="${title}"></div>`
+    }).join("")
+
+    const used = this.disk.filter(b => b.state === "process").length
+    if (this.hasDiskUsedBlocksTarget) this.diskUsedBlocksTarget.textContent = `${used} blocks`
+    if (this.hasDiskFreeBlocksTarget) this.diskFreeBlocksTarget.textContent = `${DISK_BLOCK_COUNT - used} blocks`
+    if (this.hasDiskUsagePercentTarget) this.diskUsagePercentTarget.textContent = `${Math.round(used / DISK_BLOCK_COUNT * 100)}%`
+
+    if (this.hasSwapTableTarget) {
+      this.swapTableTarget.innerHTML = this.swapped.map(s =>
+        `<tr>
+          <td style="color:${s.color || 'var(--text-primary)'}">${s.pid}</td>
+          <td>${s.processName}</td>
+          <td>${s.size}</td>
+        </tr>`
+      ).join("")
+    }
   }
 }
